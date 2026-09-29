@@ -1,0 +1,77 @@
+<!-- BEGIN_TF_DOCS -->
+### Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.5.0 |
+| google | >= 4.58.0 |
+| local | >= 2.4.0 |
+| random | >= 2.1 |
+
+### Providers
+
+| Name | Version |
+| ---- | ------- |
+| terraform | n/a |
+
+### Modules
+
+| Name | Source | Version |
+| ---- | ------ | ------- |
+| service_account | ./terraform-gcp-service-account | n/a |
+| enablement | ./terraform-gcp-enablement | n/a |
+| billing | ./terraform-gcp-billing | n/a |
+| audit_log | ./terraform-gcp-audit-log | n/a |
+
+### Resources
+
+| Name | Type |
+| ---- | ---- |
+| [terraform_data.validate_org_integration](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/resources/data) | resource |
+
+### Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| project_id | The GCP project that hosts the CXM resources (service account, billing dataset, audit log bucket). Defaults to the project configured in the provider. | `string` | `""` | no |
+| org_integration | Set to true to grant CXM organization-wide access instead of single-project access. | `bool` | `false` | no |
+| organization_id | The GCP organization ID. Required when org_integration is true. | `string` | `""` | no |
+| folders_to_include | Root folders to include in an organization-level integration. Format is 'folders/1234567890'. | `set(string)` | `[]` | no |
+| folders_to_exclude | Root folders to exclude from an organization-level integration. Format is 'folders/1234567890'. | `set(string)` | `[]` | no |
+| include_root_projects | Include root-level projects when folders are excluded in an organization-level integration. | `bool` | `true` | no |
+| service_account_name | Name of the service account CXM authenticates with. Generated from the prefix when empty. | `string` | `""` | no |
+| skip_iam_grants | Skip creation of the custom role and IAM grants, for customers managing IAM as code outside this module. WARNING - the integration fails unless the grants are in place before CXM crawls. | `bool` | `false` | no |
+| enable_asset_discovery | Grant CXM read access to GCP resources for infrastructure analysis. | `bool` | `true` | no |
+| enable_billing | Create (or reuse) the BigQuery detailed billing export dataset and grant CXM read access to it. | `bool` | `true` | no |
+| enable_audit_log | Create the audit log sink, GCS bucket and PubSub notification, and grant CXM read access to them. | `bool` | `true` | no |
+| billing_dataset_location | Location used for the BigQuery billing dataset. | `string` | `"US"` | no |
+| existing_detailed_dataset_id | ID of an existing dataset that already holds the detailed billing export. Leave empty to create one. | `string` | `""` | no |
+| detailed_billing_export_dataset_id | Dataset ID used for the detailed billing export. Incompatible with existing_detailed_dataset_id. | `string` | `"detailed_billing_export"` | no |
+| audit_log_existing_bucket_name | Name of an existing GCS bucket to send audit logs to. Leave empty to create one. | `string` | `""` | no |
+| audit_log_custom_bucket_name | Override the prefix-based name of the created audit log bucket. | `string` | `null` | no |
+| audit_log_bucket_region | Location of the created audit log bucket. Multi-region (EU, US, ASIA), single region or dual-region, per https://cloud.google.com/storage/docs/locations. | `string` | `"US"` | no |
+| audit_log_bucket_force_destroy | Allow Terraform to destroy the audit log bucket even when it is not empty. | `bool` | `false` | no |
+| audit_log_enable_ubla | Enable Uniform Bucket Level Access on the audit log bucket. | `bool` | `true` | no |
+| audit_log_lifecycle_rule_age | Days to keep audit logs in the bucket before deletion. Leave at -1 to keep them indefinitely. | `number` | `-1` | no |
+| audit_log_existing_sink_name | Name of an existing log sink to reuse instead of creating one. | `string` | `""` | no |
+| audit_log_k8s_filter | Filter GKE logs out of the audit log sink. | `bool` | `true` | no |
+| audit_log_google_workspace_filter | Filter Google Workspace login logs out of the audit log sink. | `bool` | `true` | no |
+| audit_log_custom_filter | Custom audit log filter. Supersedes audit_log_k8s_filter and audit_log_google_workspace_filter when set. | `string` | `""` | no |
+| prefix | Prefix applied to the name of every generated resource. | `string` | `"cxm"` | no |
+| labels | Labels added to the resources managed by this module. | `map(string)` | `{}` | no |
+
+### Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| cxm_onboarding_values | Values to provide to CXM during onboarding. The keys match the GCP datasource<br/>inputs, so this block pastes straight into the CXM onboarding form/API.<br/><br/>Contains the service account key. Retrieve it with<br/>`terraform output -json cxm_onboarding_values`. |
+| project_id | The GCP project hosting the CXM resources. |
+| service_account_name | Name of the service account CXM authenticates with. |
+| service_account_private_key | The service account private key in JSON format, base64 encoded. |
+| billing_dataset_id | BigQuery dataset ID holding the detailed billing export. |
+| audit_log_bucket_name | GCS bucket the audit log sink writes to. |
+| audit_log_sink_name | Name of the audit log sink. |
+| audit_log_pubsub_topic_name | PubSub topic notified when new audit log objects land in the bucket. |
+| audit_log_pubsub_subscription_name | PubSub subscription CXM consumes audit log notifications from. |
+| features_enabled | Summary of which features are enabled. |
+<!-- END_TF_DOCS -->
