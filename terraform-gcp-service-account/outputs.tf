@@ -8,6 +8,11 @@ output "name" {
   description = "The Service Account name."
 }
 
+output "email" {
+  value       = var.dry_run ? "" : google_service_account.cxm[0].email
+  description = "The Service Account email."
+}
+
 output "project_id" {
   value       = local.project_id
   description = "The Project ID."

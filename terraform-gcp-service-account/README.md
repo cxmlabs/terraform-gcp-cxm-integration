@@ -44,6 +44,7 @@ No modules.
 | ---- | ----------- |
 | created | True if the service account was created successfully. |
 | name | The Service Account name. |
+| email | The Service Account email. |
 | project_id | The Project ID. |
 | private_key | The private key in JSON format, base64 encoded. |
 <!-- END_TF_DOCS -->
