@@ -1,3 +1,71 @@
+# terraform-gcp-cxm-integration
+
+Grants CXM read access to a GCP project or organization.
+
+## IAM grants are additive
+
+The module grants each role with an additive `*_iam_member` resource, one per role and member. Applying it never removes a member it did not create. Two module calls on the same dataset or bucket, such as one service account per CXM tenant, keep both grants. The dataset grant names its project explicitly.
+
+## Migrating an existing deployment
+
+Earlier versions granted these roles with authoritative `*_iam_binding` resources. Switching to members changes the resource addresses, so Terraform plans to destroy each binding. **Destroying a binding removes every member of its role**, including the CXM grant that the new member resource just created.
+
+Drop each binding from state before you apply, so the live grants stay in place. Terraform then creates the members, which is a no-op for a grant that already exists.
+
+| Removed binding | Replaced by |
+| --- | --- |
+| `google_bigquery_dataset_iam_binding.detailed_policies` (`terraform-gcp-billing`) | `google_bigquery_dataset_iam_member.detailed_policies` |
+| `google_storage_bucket_iam_binding.policies` (`terraform-gcp-audit-log`) | `google_storage_bucket_iam_member.policies` |
+| `google_pubsub_topic_iam_binding.topic_publisher` (`terraform-gcp-audit-log`) | `google_pubsub_topic_iam_member.topic_publisher` |
+| `google_pubsub_subscription_iam_binding.cxm` (`terraform-gcp-audit-log`) | `google_pubsub_subscription_iam_member.cxm` |
+
+A `moved` block cannot do this: the resource type changes.
+
+With Terraform 1.7 or later, add `removed` blocks next to the module call. Replace `cxm_integration` with the name of your module call. Write the module path without an instance key, even when the module has `count`. Drop the `module.billing` or `module.audit_log` lines for a feature you disabled.
+
+```hcl
+removed {
+  from = module.cxm_integration.module.billing.google_bigquery_dataset_iam_binding.detailed_policies
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.cxm_integration.module.audit_log.google_storage_bucket_iam_binding.policies
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.cxm_integration.module.audit_log.google_pubsub_topic_iam_binding.topic_publisher
+  lifecycle {
+    destroy = false
+  }
+}
+
+removed {
+  from = module.cxm_integration.module.audit_log.google_pubsub_subscription_iam_binding.cxm
+  lifecycle {
+    destroy = false
+  }
+}
+```
+
+With an older Terraform, run `terraform state rm` once per binding instead. `terraform state rm` takes the resource address, so it also drops every `for_each` instance:
+
+```sh
+terraform state rm 'module.cxm_integration.module.billing[0].google_bigquery_dataset_iam_binding.detailed_policies'
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_storage_bucket_iam_binding.policies'
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_pubsub_topic_iam_binding.topic_publisher'
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_pubsub_subscription_iam_binding.cxm'
+```
+
+Run `terraform plan` before you apply. It must show the four bindings as no longer managed, and no grant destroyed. If you call the submodules directly, drop the `module.cxm_integration.` prefix and the `[0]` instance keys.
+
+Members that the old bindings had already removed stay removed: re-add them outside this module.
+
 <!-- BEGIN_TF_DOCS -->
 ### Requirements
 

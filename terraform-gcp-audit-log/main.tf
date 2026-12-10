@@ -57,6 +57,14 @@ locals {
       ]
   })
 
+  # One entry per role and member. Keyed by list position: a member can be unknown
+  # until apply (a sink writer identity), and a for_each key must be known.
+  bucket_members = merge([
+    for role, members in local.bucket_roles : {
+      for i, member in members : "${role}/${i}" => { role = role, member = member }
+    }
+  ]...)
+
   log_filter_map = {
     default                = "(protoPayload.@type=type.googleapis.com/google.cloud.audit.AuditLog) AND NOT (protoPayload.methodName:\"storage.objects\")"
     k8s_only               = "(protoPayload.@type=type.googleapis.com/google.cloud.audit.AuditLog) AND NOT (protoPayload.serviceName=\"k8s.io\") AND NOT (protoPayload.methodName:\"storage.objects\")"
@@ -151,11 +159,12 @@ resource "google_storage_bucket" "cxm_bucket" {
   labels = merge(var.labels, var.bucket_labels)
 }
 
-resource "google_storage_bucket_iam_binding" "policies" {
-  for_each = local.bucket_roles
-  role     = each.key
-  members  = each.value
+# Additive: grants one member and leaves every other member of the role alone.
+resource "google_storage_bucket_iam_member" "policies" {
+  for_each = local.bucket_members
   bucket   = local.bucket_name
+  role     = each.value.role
+  member   = each.value.member
 }
 
 resource "google_pubsub_topic" "cxm_topic" {
@@ -177,8 +186,8 @@ data "google_storage_project_service_account" "cxm" {
   project = local.project_id
 }
 
-resource "google_pubsub_topic_iam_binding" "topic_publisher" {
-  members = ["serviceAccount:${data.google_storage_project_service_account.cxm.email_address}"]
+resource "google_pubsub_topic_iam_member" "topic_publisher" {
+  member  = "serviceAccount:${data.google_storage_project_service_account.cxm.email_address}"
   role    = "roles/pubsub.publisher"
   project = local.project_id
   topic   = google_pubsub_topic.cxm_topic.name
@@ -233,10 +242,10 @@ resource "google_logging_project_sink" "cxm_root_project_sink" {
   filter = local.log_filter
 }
 
-resource "google_pubsub_subscription_iam_binding" "cxm" {
+resource "google_pubsub_subscription_iam_member" "cxm" {
   project      = local.project_id
   role         = "roles/pubsub.subscriber"
-  members      = ["serviceAccount:${local.service_account_json_key.client_email}"]
+  member       = "serviceAccount:${local.service_account_json_key.client_email}"
   subscription = google_pubsub_subscription.cxm_subscription.name
 }
 
@@ -247,8 +256,8 @@ resource "google_storage_notification" "cxm_notification" {
   event_types    = ["OBJECT_FINALIZE"]
 
   depends_on = [
-    google_pubsub_topic_iam_binding.topic_publisher,
-    google_storage_bucket_iam_binding.policies
+    google_pubsub_topic_iam_member.topic_publisher,
+    google_storage_bucket_iam_member.policies
   ]
 }
 

@@ -17,12 +17,6 @@ locals {
     "roles/bigquery.jobUser"
   ]
 
-  dataset_roles = {
-    "roles/bigquery.dataViewer" = [
-      "serviceAccount:${local.service_account_json_key.client_email}"
-    ]
-  }
-
   detailed_dataset_id = length(var.existing_detailed_dataset_id) > 0 ? var.existing_detailed_dataset_id : (
     length(google_bigquery_dataset.detailed_billing_export_dataset) > 0 ? google_bigquery_dataset.detailed_billing_export_dataset[0].dataset_id : var.detailed_billing_export_dataset_id
   )
@@ -59,11 +53,12 @@ resource "google_project_iam_member" "for_cxm_service_account" {
   member   = "serviceAccount:${local.service_account_json_key.client_email}"
 }
 
-resource "google_bigquery_dataset_iam_binding" "detailed_policies" {
-  for_each   = local.dataset_roles
-  role       = each.key
-  members    = each.value
+# Additive: grants one member and leaves every other member of the role alone.
+resource "google_bigquery_dataset_iam_member" "detailed_policies" {
+  project    = local.project_id
   dataset_id = local.detailed_dataset_id
+  role       = "roles/bigquery.dataViewer"
+  member     = "serviceAccount:${local.service_account_json_key.client_email}"
 }
 
 resource "google_bigquery_dataset" "detailed_billing_export_dataset" {
