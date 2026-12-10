@@ -12,19 +12,12 @@ locals {
   exclude_folders  = length(var.folders_to_exclude) != 0
   explicit_folders = length(var.folders_to_include) != 0
 
-  logging_sink_writer_identity = length(var.existing_sink_name) > 0 ? null : (
-    (var.org_integration && !(local.exclude_folders || local.explicit_folders)) ? (
-      [google_logging_organization_sink.cxm_organization_sink[0].writer_identity]
-      ) : (
-      (var.org_integration && (local.exclude_folders || local.explicit_folders)) ? (
-        concat(
-          [for v in google_logging_folder_sink.cxm_folder_sink : v.writer_identity],
-          [for v in google_logging_project_sink.cxm_root_project_sink : v.writer_identity]
-        )
-        ) : (
-        [google_logging_project_sink.cxm_project_sink[0].writer_identity]
-      )
-    )
+  # Writer identity per sink, keyed by the sink's own for_each or count key, which is known at plan.
+  sink_writer_identities = merge(
+    { for k, v in google_logging_organization_sink.cxm_organization_sink : "org/${k}" => v.writer_identity },
+    { for k, v in google_logging_folder_sink.cxm_folder_sink : "folder/${k}" => v.writer_identity },
+    { for k, v in google_logging_project_sink.cxm_root_project_sink : "root-project/${k}" => v.writer_identity },
+    { for k, v in google_logging_project_sink.cxm_project_sink : "project/${k}" => v.writer_identity },
   )
 
   service_account_name = var.use_existing_service_account ? (
@@ -50,20 +43,28 @@ locals {
         "projectEditor:${local.project_id}",
         "projectOwner:${local.project_id}"
       ],
-      "roles/storage.objectCreator" = local.logging_sink_writer_identity,
       "roles/storage.objectViewer" = [
         "serviceAccount:${local.service_account_json_key.client_email}",
         "projectViewer:${local.project_id}"
       ]
   })
 
-  # One entry per role and member. Keyed by list position: a member can be unknown
-  # until apply (a sink writer identity), and a for_each key must be known.
-  bucket_members = merge([
-    for role, members in local.bucket_roles : {
-      for i, member in members : "${role}/${i}" => { role = role, member = member }
+  # One entry per role and member. The static members are keyed by list position: the
+  # service account email is unknown until apply, and a for_each key must be known.
+  # Each sink writer is keyed by its sink, so adding or removing a sink moves no other grant.
+  bucket_members = merge(
+    merge([
+      for role, members in local.bucket_roles : {
+        for i, member in members : "${role}/${i}" => { role = role, member = member }
+      }
+    ]...),
+    {
+      for k, writer in local.sink_writer_identities : "roles/storage.objectCreator/${k}" => {
+        role   = "roles/storage.objectCreator"
+        member = writer
+      }
     }
-  ]...)
+  )
 
   log_filter_map = {
     default                = "(protoPayload.@type=type.googleapis.com/google.cloud.audit.AuditLog) AND NOT (protoPayload.methodName:\"storage.objects\")"

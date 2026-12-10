@@ -4,7 +4,7 @@ Grants CXM read access to a GCP project or organization.
 
 ## IAM grants are additive
 
-The module grants each role with an additive `*_iam_member` resource, one per role and member. Applying it never removes a member it did not create. Two module calls on the same dataset or bucket, such as one service account per CXM tenant, keep both grants. The dataset grant names its project explicitly.
+The module grants each role with an additive `*_iam_member` resource, one per role and member. Applying it never removes an IAM member it did not create. Two module calls on the same dataset or bucket, such as one service account per CXM tenant, keep both grants. The dataset grant names its project explicitly. One limit: the provider's dataset IAM resources rewrite the dataset access list from the IAM policy, so they can drop entries that carry no role (authorized views, routines and datasets). Keep such entries with `google_bigquery_dataset_access`.
 
 ## Migrating an existing deployment
 
