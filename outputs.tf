@@ -15,15 +15,18 @@ output "cxm_onboarding_values" {
     - `gcp_billing_project_id` -> the `billing_project_id` datasource field.
     - `gcp_billing_dataset_id` -> the `billing_dataset_id` datasource field.
     - `gcp_service_account_email` and `gcp_service_account_private_key_pem` ->
-      the credentials of the Nango `google-service-account` connection
-      (`client_email` and `private_key`).
+      the Nango `google-service-account` connection credentials
+      `serviceAccountEmailAddress` and `privateKey`.
+    - `scopes` is not an output: it is set once on the Nango integration to
+      `https://www.googleapis.com/auth/cloud-platform`.
 
     Contains the service account key. Retrieve it with
     `terraform output -json cxm_onboarding_values`.
   EOT
   sensitive   = true
-  # The Nango `google-service-account` credential field names `client_email` and
-  # `private_key` are assumed, not yet verified against the integration.
+  # Field names follow the Nango `google-service-account` provider
+  # (serviceAccountEmailAddress, privateKey, scopes); CXM maps them to Google's
+  # client_email / private_key.
   value = {
     gcp_project_id                      = module.service_account.project_id
     gcp_organization_id                 = var.org_integration ? var.organization_id : null
