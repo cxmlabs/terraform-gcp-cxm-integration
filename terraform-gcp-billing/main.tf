@@ -17,6 +17,9 @@ locals {
     "roles/bigquery.jobUser"
   ]
 
+  # The existing dataset can live in another project than the service account.
+  detailed_dataset_project_id = length(var.existing_detailed_dataset_id) > 0 ? coalesce(var.existing_detailed_dataset_project_id, local.project_id) : local.project_id
+
   detailed_dataset_id = length(var.existing_detailed_dataset_id) > 0 ? var.existing_detailed_dataset_id : (
     length(google_bigquery_dataset.detailed_billing_export_dataset) > 0 ? google_bigquery_dataset.detailed_billing_export_dataset[0].dataset_id : var.detailed_billing_export_dataset_id
   )
@@ -55,7 +58,7 @@ resource "google_project_iam_member" "for_cxm_service_account" {
 
 # Additive: grants one member and leaves every other member of the role alone.
 resource "google_bigquery_dataset_iam_member" "detailed_policies" {
-  project    = local.project_id
+  project    = local.detailed_dataset_project_id
   dataset_id = local.detailed_dataset_id
   role       = "roles/bigquery.dataViewer"
   member     = "serviceAccount:${local.service_account_json_key.client_email}"

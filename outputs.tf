@@ -34,7 +34,7 @@ output "cxm_onboarding_values" {
     gcp_service_account_email           = local.service_account_email
     gcp_service_account_private_key     = local.service_account_private_key
     gcp_service_account_private_key_pem = local.service_account_private_key == "" ? "" : jsondecode(base64decode(local.service_account_private_key)).private_key
-    gcp_billing_project_id              = var.enable_billing ? module.billing[0].project_id : null
+    gcp_billing_project_id              = var.enable_billing ? module.billing[0].detailed_dataset_project_id : null
     gcp_billing_dataset_id              = var.enable_billing ? module.billing[0].detailed_dataset_id : null
     gcp_audit_log_bucket_name           = var.enable_audit_log ? module.audit_log[0].bucket_name : null
     gcp_audit_log_subscription_name     = var.enable_audit_log ? module.audit_log[0].pubsub_subscription_name : null
@@ -72,7 +72,7 @@ output "service_account_private_key" {
 
 output "billing_project_id" {
   description = "GCP project holding the detailed billing export dataset."
-  value       = var.enable_billing ? module.billing[0].project_id : null
+  value       = var.enable_billing ? module.billing[0].detailed_dataset_project_id : null
 }
 
 output "billing_dataset_id" {

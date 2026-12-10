@@ -64,9 +64,10 @@ module "billing" {
   service_account_name         = local.service_account_name
   service_account_private_key  = local.service_account_private_key
 
-  billing_dataset_location           = var.billing_dataset_location
-  existing_detailed_dataset_id       = var.existing_detailed_dataset_id
-  detailed_billing_export_dataset_id = var.detailed_billing_export_dataset_id
+  billing_dataset_location             = var.billing_dataset_location
+  existing_detailed_dataset_id         = var.existing_detailed_dataset_id
+  existing_detailed_dataset_project_id = var.existing_detailed_dataset_project_id
+  detailed_billing_export_dataset_id   = var.detailed_billing_export_dataset_id
 
   prefix = "${var.prefix}-billing"
   labels = local.labels
