@@ -20,6 +20,11 @@ module "cxm_integration" {
   # folders_to_include = ["folders/1234567890"]
   # folders_to_exclude = ["folders/9876543210"]
 
+  # To reuse an existing billing export dataset, set its ID and, when it lives in
+  # another project than project_id, that project.
+  # existing_detailed_dataset_id         = "detailed_billing_export"
+  # existing_detailed_dataset_project_id = "my-billing-project"
+
   billing_dataset_location = "US"
   audit_log_bucket_region  = "US"
 }

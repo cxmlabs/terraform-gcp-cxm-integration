@@ -25,7 +25,7 @@
 | Name | Type |
 | ---- | ---- |
 | [google_bigquery_dataset.detailed_billing_export_dataset](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/bigquery_dataset) | resource |
-| [google_bigquery_dataset_iam_binding.detailed_policies](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/bigquery_dataset_iam_binding) | resource |
+| [google_bigquery_dataset_iam_member.detailed_policies](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/bigquery_dataset_iam_member) | resource |
 | [google_project_iam_member.for_cxm_service_account](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_iam_member) | resource |
 | [google_project_service.required_apis](https://registry.terraform.io/providers/hashicorp/google/latest/docs/resources/project_service) | resource |
 | [random_id.uniq](https://registry.terraform.io/providers/hashicorp/random/latest/docs/resources/id) | resource |
@@ -44,6 +44,7 @@
 | labels | Set of labels which will be added to the resources managed by the module. | `map(string)` | `{}` | no |
 | billing_dataset_location | Location used for BigQuery billing datasets. | `string` | n/a | yes |
 | existing_detailed_dataset_id | The name of an existing dataset that contains detailed billing data. | `string` | `""` | no |
+| existing_detailed_dataset_project_id | The project that holds the existing dataset named by `existing_detailed_dataset_id`. Defaults to `project_id`. Set it when the dataset lives in another project, such as the project of the billing account. | `string` | `null` | no |
 | detailed_billing_export_dataset_id | Dataset ID used for the detailed billing export. Incompatible with `existing_detailed_dataset_id`. | `string` | `"detailed_billing_export"` | no |
 
 ### Outputs
@@ -51,5 +52,6 @@
 | Name | Description |
 | ---- | ----------- |
 | detailed_dataset_id | The BigQuery dataset ID holding the detailed billing export. |
+| detailed_dataset_project_id | The project holding the detailed billing export dataset. |
 | project_id | The Project ID. |
 <!-- END_TF_DOCS -->

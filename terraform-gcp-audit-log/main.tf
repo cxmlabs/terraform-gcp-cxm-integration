@@ -12,19 +12,12 @@ locals {
   exclude_folders  = length(var.folders_to_exclude) != 0
   explicit_folders = length(var.folders_to_include) != 0
 
-  logging_sink_writer_identity = length(var.existing_sink_name) > 0 ? null : (
-    (var.org_integration && !(local.exclude_folders || local.explicit_folders)) ? (
-      [google_logging_organization_sink.cxm_organization_sink[0].writer_identity]
-      ) : (
-      (var.org_integration && (local.exclude_folders || local.explicit_folders)) ? (
-        concat(
-          [for v in google_logging_folder_sink.cxm_folder_sink : v.writer_identity],
-          [for v in google_logging_project_sink.cxm_root_project_sink : v.writer_identity]
-        )
-        ) : (
-        [google_logging_project_sink.cxm_project_sink[0].writer_identity]
-      )
-    )
+  # Writer identity per sink, keyed by the sink's own for_each or count key, which is known at plan.
+  sink_writer_identities = merge(
+    { for k, v in google_logging_organization_sink.cxm_organization_sink : "org/${k}" => v.writer_identity },
+    { for k, v in google_logging_folder_sink.cxm_folder_sink : "folder/${k}" => v.writer_identity },
+    { for k, v in google_logging_project_sink.cxm_root_project_sink : "root-project/${k}" => v.writer_identity },
+    { for k, v in google_logging_project_sink.cxm_project_sink : "project/${k}" => v.writer_identity },
   )
 
   service_account_name = var.use_existing_service_account ? (
@@ -50,12 +43,28 @@ locals {
         "projectEditor:${local.project_id}",
         "projectOwner:${local.project_id}"
       ],
-      "roles/storage.objectCreator" = local.logging_sink_writer_identity,
       "roles/storage.objectViewer" = [
         "serviceAccount:${local.service_account_json_key.client_email}",
         "projectViewer:${local.project_id}"
       ]
   })
+
+  # One entry per role and member. The static members are keyed by list position: the
+  # service account email is unknown until apply, and a for_each key must be known.
+  # Each sink writer is keyed by its sink, so adding or removing a sink moves no other grant.
+  bucket_members = merge(
+    merge([
+      for role, members in local.bucket_roles : {
+        for i, member in members : "${role}/${i}" => { role = role, member = member }
+      }
+    ]...),
+    {
+      for k, writer in local.sink_writer_identities : "roles/storage.objectCreator/${k}" => {
+        role   = "roles/storage.objectCreator"
+        member = writer
+      }
+    }
+  )
 
   log_filter_map = {
     default                = "(protoPayload.@type=type.googleapis.com/google.cloud.audit.AuditLog) AND NOT (protoPayload.methodName:\"storage.objects\")"
@@ -151,11 +160,12 @@ resource "google_storage_bucket" "cxm_bucket" {
   labels = merge(var.labels, var.bucket_labels)
 }
 
-resource "google_storage_bucket_iam_binding" "policies" {
-  for_each = local.bucket_roles
-  role     = each.key
-  members  = each.value
+# Additive: grants one member and leaves every other member of the role alone.
+resource "google_storage_bucket_iam_member" "policies" {
+  for_each = local.bucket_members
   bucket   = local.bucket_name
+  role     = each.value.role
+  member   = each.value.member
 }
 
 resource "google_pubsub_topic" "cxm_topic" {
@@ -177,8 +187,8 @@ data "google_storage_project_service_account" "cxm" {
   project = local.project_id
 }
 
-resource "google_pubsub_topic_iam_binding" "topic_publisher" {
-  members = ["serviceAccount:${data.google_storage_project_service_account.cxm.email_address}"]
+resource "google_pubsub_topic_iam_member" "topic_publisher" {
+  member  = "serviceAccount:${data.google_storage_project_service_account.cxm.email_address}"
   role    = "roles/pubsub.publisher"
   project = local.project_id
   topic   = google_pubsub_topic.cxm_topic.name
@@ -233,10 +243,10 @@ resource "google_logging_project_sink" "cxm_root_project_sink" {
   filter = local.log_filter
 }
 
-resource "google_pubsub_subscription_iam_binding" "cxm" {
+resource "google_pubsub_subscription_iam_member" "cxm" {
   project      = local.project_id
   role         = "roles/pubsub.subscriber"
-  members      = ["serviceAccount:${local.service_account_json_key.client_email}"]
+  member       = "serviceAccount:${local.service_account_json_key.client_email}"
   subscription = google_pubsub_subscription.cxm_subscription.name
 }
 
@@ -247,8 +257,8 @@ resource "google_storage_notification" "cxm_notification" {
   event_types    = ["OBJECT_FINALIZE"]
 
   depends_on = [
-    google_pubsub_topic_iam_binding.topic_publisher,
-    google_storage_bucket_iam_binding.policies
+    google_pubsub_topic_iam_member.topic_publisher,
+    google_storage_bucket_iam_member.policies
   ]
 }
 

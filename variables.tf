@@ -101,6 +101,12 @@ variable "existing_detailed_dataset_id" {
   description = "ID of an existing dataset that already holds the detailed billing export. Leave empty to create one."
 }
 
+variable "existing_detailed_dataset_project_id" {
+  type        = string
+  default     = null
+  description = "Project that holds existing_detailed_dataset_id. Defaults to project_id. Set it when the existing dataset lives in another project, such as the project of the billing account."
+}
+
 variable "detailed_billing_export_dataset_id" {
   type        = string
   default     = "detailed_billing_export"
