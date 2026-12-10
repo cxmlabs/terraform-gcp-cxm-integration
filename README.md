@@ -4,7 +4,17 @@ Grants CXM read access to a GCP project or organization.
 
 ## IAM grants are additive
 
-The module grants each role with an additive `*_iam_member` resource, one per role and member. Applying it never removes an IAM member it did not create. Two module calls on the same dataset or bucket, such as one service account per CXM tenant, keep both grants. The dataset grant names its project explicitly. One limit: the provider's dataset IAM resources rewrite the dataset access list from the IAM policy, so they can drop entries that carry no role (authorized views, routines and datasets). Keep such entries with `google_bigquery_dataset_access`.
+The module grants each role with an additive `*_iam_member` resource, one per role and member. Applying it never removes an IAM member it did not create. Two module calls on the same dataset or bucket, such as one service account per CXM tenant, keep both grants. The dataset grant names its project explicitly. One limit: the provider's dataset IAM resources rewrite the dataset access list from the IAM policy, so they can drop entries that carry no role (authorized views, routines and datasets). The provider documents that `google_bigquery_dataset_access` and the dataset IAM resources conflict over the same access list, so do not manage those entries with `google_bigquery_dataset_access` beside this module. Before the first apply to an existing dataset, check its access list for such entries, and re-add any that the apply drops outside this module.
+
+Two module calls on one bucket share the static bucket members: `projectEditor` and `projectOwner` on `roles/storage.admin`, and `projectViewer` on `roles/storage.objectViewer`. When the module creates the sink (`audit_log_existing_sink_name` is empty), each call declares them, but GCP holds one grant per member. **Destroying one call removes those three members for the other call too.** To avoid it, before you destroy a call, drop its copies from state so the destroy leaves the bucket alone, then keep the other call:
+
+```sh
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_storage_bucket_iam_member.policies["roles/storage.admin/0"]'
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_storage_bucket_iam_member.policies["roles/storage.admin/1"]'
+terraform state rm 'module.cxm_integration.module.audit_log[0].google_storage_bucket_iam_member.policies["roles/storage.objectViewer/1"]'
+```
+
+If you already destroyed a call, apply the other one again: it re-creates the missing members. The per-call grants (the service account and the sink writers) are not shared, so destroying a call removes only its own.
 
 ## Migrating an existing deployment
 
