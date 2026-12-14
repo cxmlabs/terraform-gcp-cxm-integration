@@ -11,8 +11,8 @@
 
 | Name | Version |
 | ---- | ------- |
-| random | 3.9.1 |
-| google | 8.12.0 |
+| random | >= 2.1 |
+| google | >= 4.58.0 |
 
 ### Modules
 
