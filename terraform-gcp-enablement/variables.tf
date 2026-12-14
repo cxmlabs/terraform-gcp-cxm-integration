@@ -55,6 +55,9 @@ variable "required_config_apis" {
     storage_component    = "storage-component.googleapis.com"
     cloudasset_inventory = "cloudasset.googleapis.com"
     essentialcontacts    = "essentialcontacts.googleapis.com"
+    cloudbilling         = "cloudbilling.googleapis.com"
+    securitycenter       = "securitycenter.googleapis.com"
+    apikeys              = "apikeys.googleapis.com"
   }
   description = "APIs that need to be enabled in GCP for Cloud ex Machina to operate."
 }
